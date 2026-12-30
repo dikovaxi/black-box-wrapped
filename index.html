@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;">
+<title>DKX-CVR // 2026 Black Box Wrapped</title>
+<style>
+  :root {
+    --bg: #08090B;
+    --panel: #0D0F13;
+    --line: #20242C;
+    --amber: #FFBA42;
+    --green: #96FFB2;
+    --text: #ECEEF2;
+    --muted: #848D9C;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--mono); font-size: 13px; line-height: 1.5;
+  }
+  .wrap {
+    max-width: 980px; margin: 0 auto; padding: 24px 18px 36px;
+    min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+  }
+  .topbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 26px;
+  }
+  .brand { font-weight: 700; letter-spacing: .1em; color: var(--amber); font-size: 13px; }
+  .badge { font-size: 11px; color: var(--green); letter-spacing: .04em; }
+  .grid { display: grid; grid-template-columns: 1fr 412px; gap: 30px; align-items: center; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .wrap { justify-content: flex-start; } }
+  h1 { margin: 0 0 8px; font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+  p { margin: 0 0 18px; color: var(--muted); }
+  .drop {
+    border: 1px dashed #6E5320; background: var(--panel);
+    padding: 26px 18px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--amber); background: #12110C; }
+  .drop strong { color: var(--amber); display: block; margin-bottom: 6px; font-size: 14px; }
+  .drop span { color: var(--muted); font-size: 12px; display: block; }
+  .mac-hint { color: #707988; font-size: 11px; margin-top: 12px; }
+  .mac-hint kbd {
+    border: 1px solid #2A303B; background: #13161D; color: #C7CDD7;
+    padding: 1px 5px; font-family: var(--mono); font-size: 11px;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .card-actions { display: grid; grid-template-columns: 1.5fr 1fr 0.85fr; gap: 8px; margin-top: 12px; }
+  button, .btn-label {
+    appearance: none; border: 1px solid var(--line); background: #13161C; color: var(--text);
+    font-family: var(--mono); font-size: 12px; padding: 9px 12px; cursor: pointer;
+    letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center;
+  }
+  button:hover, .btn-label:hover { border-color: var(--amber); color: var(--amber); }
+  button.primary, .btn-label.primary {
+    border-color: var(--amber); background: var(--amber); color: #090806; font-weight: 700;
+  }
+  button.primary:hover, .btn-label.primary:hover { background: #FFD07A; color: #090806; }
+  input[type=file] { display: none; }
+  .field-row { display: flex; gap: 8px; margin-top: 14px; }
+  .field-row input[type=text] {
+    flex: 1; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    padding: 9px 11px; font-family: var(--mono); font-size: 12px;
+  }
+  details {
+    margin-top: 16px; border: 1px solid var(--line); background: var(--panel); padding: 12px 14px;
+  }
+  summary { cursor: pointer; color: var(--amber); font-size: 12px; letter-spacing: .05em; }
+  .cmd {
+    background: #07080A; border: 1px solid var(--line); padding: 8px 10px;
+    color: var(--green); font-size: 11px; overflow-x: auto; user-select: all; margin: 10px 0;
+  }
+  textarea {
+    width: 100%; height: 70px; background: #080A0D; color: var(--text);
+    border: 1px solid var(--line); padding: 8px; font-family: var(--mono); font-size: 11px;
+  }
+  .tiny { font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .preview-wrap { background: #040507; border: 1px solid var(--line); padding: 8px; }
+  canvas { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">DKX-CVR // 2026 BLACK BOX WRAPPED</div>
+    <div class="badge">CSP: default-src 'none' · 0 NETWORK CALLS · UNPLUG WI-FI TO VERIFY</div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <h1>2026 Black Box Wrapped</h1>
+      <p>Drop your local <code>~/.claude/projects</code> or <code>~/.codex/sessions</code> folder. Runs strictly inside browser RAM under <code>Content-Security-Policy: default-src 'none'</code> — zero uploads, zero <code>umber-finch.bin</code>.</p>
+
+      <div id="dropZone" class="drop">
+        <strong>DROP ~/.claude OR ~/.codex FOLDER HERE</strong>
+        <span>Recursive folder drop &amp; local .jsonl parsing · nothing leaves your machine</span>
+        <div class="btn-row" style="justify-content:center;">
+          <label class="btn-label primary">
+            SELECT LOG FOLDER
+            <input id="dirInput" type="file" webkitdirectory multiple>
+          </label>
+          <label class="btn-label">
+            SELECT .JSONL
+            <input id="fileInput" type="file" accept=".jsonl,.json,.log,.txt" multiple>
+          </label>
+          <button id="demoBtn" type="button">DEMO TAPE</button>
+        </div>
+        <div class="mac-hint">macOS picker: press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> to reveal hidden <code>~/.claude</code> · or run <code>open ~/.claude/projects</code></div>
+      </div>
+
+      <div class="field-row">
+        <input id="callsignInput" type="text" maxlength="22" value="" placeholder="Your @handle (optional, stays local)">
+        <button id="rerenderBtn" type="button">UPDATE</button>
+      </div>
+
+      <div id="statusLine" class="tiny">Demo flight tape loaded · View Source to audit every line.</div>
+
+      <details>
+        <summary>RECOVER JAN–NOV AFTER CLAUDE'S 30-DAY PURGE (OPTIONAL)</summary>
+        <p style="margin:10px 0 6px;font-size:12px;">Claude Code wipes transcripts older than 30 days by default. Paste local git commit timestamps to restore full-year 2026 late-night hours:</p>
+        <div class="cmd">git log --since="2026-01-01" --format="%aI|%s"</div>
+        <textarea id="gitInput" placeholder="2026-03-14T03:18:22-07:00|fix auth check"></textarea>
+        <div class="btn-row">
+          <button id="parseGitBtn" type="button">MERGE GIT LOG</button>
+          <button id="clearBtn" type="button">RESET</button>
+        </div>
+      </details>
+    </div>
+
+    <div>
+      <div class="preview-wrap">
+        <canvas id="receipt" width="1080" height="1350"></canvas>
+      </div>
+      <div class="card-actions">
+        <button id="downloadBtn" class="primary" type="button">DOWNLOAD PNG</button>
+        <button id="copyPngBtn" type="button">COPY PNG</button>
+        <button id="copyTextBtn" type="button">COPY TEXT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const POLITE_RE = /\b(please|pls|thank you|thanks|thx|sorry|appreciate it|could you)\b/gi;
+  const SWEAR_RE = /\b(fuck|fucking|fucked|shit|shitty|wtf|bs|bullshit|damn|stupid|idiot|broken|horrible|useless|garbage|trash|stop doing that)\b/gi;
+  const RIGHT_RE = /(you['’]?re absolutely right|you are absolutely right|great catch|good catch|my apologies|i apologize|sorry about that)/gi;
+  const BLIND_Y_RE = /^(y|yes|ok|okay|do it|go|ship it|lgtm|sure|continue|proceed|approve|approved)[.!]?$/i;
+
+  let current = null;
+  const $ = id => document.getElementById(id);
+
+  function fmtNum(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return String(Math.round(n));
+  }
+
+  function extractText(content) {
+    if (!content) return '';
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+      return content.map(p => typeof p === 'string' ? p : ((p && (p.text || p.content)) || '')).join(' ');
+    }
+    return (typeof content === 'object' && (content.text || content.content)) || '';
+  }
+
+  // Normalized outlier scoring so power users scatter organically across all 6 NTSB archetypes
+  function pickProbableCause(m) {
+    const turns = Math.max(1, m.userTurns);
+    const sessions = Math.max(1, m.sessions);
+    const compactRate = m.compacts / sessions;
+    const blindShare = m.blindY / turns;
+    const swearRatio = m.swears / Math.max(1, m.polite);
+    const lateShare = m.lateNight / Math.max(1, m.userTurns + m.gitCommits);
+    const politeRate = m.polite / turns;
+
+    const candidates = [
+      {
+        score: m.compacts >= 3 ? (compactRate / 0.25) : 0,
+        code: 'NTSB-26-MEM',
+        title: 'CHRONIC COMPACTION\nAMNESIA',
+        note: `${m.compacts} /compact lobotomies. Crew spent the final hour re-introducing themselves to their own repo.`
+      },
+      {
+        score: blindShare >= 0.12 ? (blindShare / 0.22) : 0,
+        code: 'NTSB-26-YKEY',
+        title: 'BLIND [Y] APPROVAL\nSYNDROME',
+        note: `Carbon-based [Y] key (${Math.round(blindShare * 100)}% 1-word approvals). Zero confirmed eye contact with a diff.`
+      },
+      {
+        score: m.swears >= 5 ? (swearRatio / 0.90) : 0,
+        code: 'NTSB-26-HOT',
+        title: 'HOSTILE COCKPIT\nENVIRONMENT',
+        note: `${m.swears} swears. Model said "great catch!" ${m.absRight}x. Reclassified as unlicensed couples therapy.`
+      },
+      {
+        score: lateShare >= 0.18 ? (lateShare / 0.26) : 0,
+        code: 'NTSB-26-03AM',
+        title: '03:00 AM PRODUCTION\nDESCENT',
+        note: `${Math.round(lateShare * 100)}% between 00:00–05:00. 3 AM "quick fix" became spiritual warfare; pilot refused to land.`
+      },
+      {
+        score: (m.polite >= 15 && m.swears <= Math.max(3, m.polite * 0.12)) ? (politeRate / 0.04) : 0,
+        code: 'NTSB-26-POL',
+        title: 'POLITE TO A\nMATRIX MULTIPLY',
+        note: `Said "please" ${m.polite}x to a $200/mo matrix multiply. Stockholm syndrome confirmed before impact.`
+      },
+      {
+        score: 0.45,
+        code: 'NTSB-26-LOOP',
+        title: 'UNSUPERVISED\nAGENT LOOPING',
+        note: `Burned ${fmtNum(m.tokens)} tokens in ${m.sessions} runs; autopilot invented 3 frameworks nobody requested.`
+      }
+    ];
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0];
+  }
+
+  function makeDemo() {
+    const hours = [42, 38, 51, 64, 28, 12, 8, 14, 24, 48, 66, 72, 58, 61, 79, 84, 71, 62, 55, 47, 52, 68, 76, 63];
+    return {
+      callsign: $('callsignInput').value.trim() || 'FLIGHT #2026',
+      source: 'CLAUDE CODE · LAST 30D',
+      sessions: 184, userTurns: 3420, tokens: 412800000,
+      polite: 47, swears: 89, absRight: 163, compacts: 27, blindY: 618,
+      lateNight: 912, gitCommits: 0, hours,
+      earliestTs: Date.now() - 29 * 86400000, latestTs: Date.now(), purged30d: true
+    };
+  }
+
+  // Recursive directory traversal for drag-and-drop folders (~/.claude/projects, ~/.codex/sessions)
+  async function collectDroppedFiles(dataTransfer) {
+    const items = Array.from(dataTransfer.items || []);
+    const out = [];
+    async function walk(entry) {
+      if (!entry) return;
+      if (entry.isFile) {
+        await new Promise(resolve => entry.file(f => { out.push(f); resolve(); }, () => resolve()));
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readBatch = () => new Promise(resolve => reader.readEntries(resolve, () => resolve([])));
+        let batch;
+        while ((batch = await readBatch()).length) {
+          for (const child of batch) await walk(child);
+        }
+      }
+    }
+    const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length) {
+      for (const e of entries) await walk(e);
+      return out;
+    }
+    return Array.from(dataTransfer.files || []);
+  }
+
+  async function parseFiles(fileList) {
+    const files = Array.from(fileList).filter(f => /\.(jsonl|json|log|txt)$/i.test(f.name) && f.size < 45 * 1024 * 1024);
+    if (!files.length) { $('statusLine').textContent = 'No .jsonl / .json / .txt files found in selection.'; return; }
+    $('statusLine').textContent = `Parsing ${files.length} local file(s) in RAM…`;
+
+    const m = {
+      callsign: $('callsignInput').value.trim() || 'FLIGHT #2026',
+      source: 'LOCAL AGENT LOGS',
+      sessions: 0, userTurns: 0, tokens: 0, polite: 0, swears: 0, absRight: 0,
+      compacts: 0, blindY: 0, lateNight: 0, gitCommits: 0, hours: new Array(24).fill(0),
+      earliestTs: Infinity, latestTs: 0, purged30d: false
+    };
+    const sids = new Set();
+    let sawClaude = false, sawCodex = false;
+
+    for (const file of files) {
+      const path = (file.webkitRelativePath || file.name).toLowerCase();
+      if (path.includes('claude')) sawClaude = true;
+      if (path.includes('codex')) sawCodex = true;
+
+      let text = '';
+      try { text = await file.text(); } catch { continue; }
+      let ok = false;
+
+      for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (!line || line[0] !== '{') continue;
+        let obj; try { obj = JSON.parse(line); ok = true; } catch { continue; }
+
+        if (obj.sessionId || obj.session_id) sids.add(obj.sessionId || obj.session_id);
+
+        const tsRaw = obj.timestamp || obj.created_at || obj.time || (obj.payload && obj.payload.timestamp);
+        if (tsRaw) {
+          const t = typeof tsRaw === 'number' ? (tsRaw > 1e12 ? tsRaw : tsRaw * 1000) : Date.parse(tsRaw);
+          if (!Number.isNaN(t) && t > 1577836800000) {
+            if (t < m.earliestTs) m.earliestTs = t;
+            if (t > m.latestTs) m.latestTs = t;
+            const hr = new Date(t).getHours();
+            m.hours[hr]++;
+            if (hr >= 0 && hr < 5) m.lateNight++;
+          }
+        }
+
+        // Fixed non-doubling token accounting: use component sum OR total_tokens fallback (never both!)
+        const usage = (obj.message && obj.message.usage) || obj.usage || (obj.payload && obj.payload.info && obj.payload.info.last_token_usage);
+        let countedUsage = false;
+        if (usage && typeof usage === 'object') {
+          const compSum = (usage.input_tokens || 0) + (usage.output_tokens || 0) +
+            (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
+          const u = compSum > 0 ? compSum : (usage.total_tokens || 0);
+          if (u > 0) { m.tokens += u; countedUsage = true; }
+        }
+
+        const role = (obj.type === 'user' || obj.type === 'assistant') ? obj.type : ((obj.message && obj.message.role) || obj.role || (obj.payload && obj.payload.role) || '');
+        const msgText = extractText((obj.message && obj.message.content) || obj.content || (obj.payload && obj.payload.content) || '');
+
+        // Strict compaction detection (no false positives when chatting about the word "compact")
+        const isCompactEvent = Boolean(
+          obj.isCompactSummary ||
+          obj.type === 'summary' ||
+          obj.subtype === 'compact_boundary' ||
+          (msgText && (/^\/compact\b/i.test(msgText.trim()) || msgText.includes('<CONTEXT_SUMMARY>')))
+        );
+        if (isCompactEvent) m.compacts++;
+
+        if (!msgText) continue;
+        if (!countedUsage) m.tokens += Math.ceil(msgText.length / 4);
+
+        if (role === 'user') {
+          m.userTurns++;
+          const pm = msgText.match(POLITE_RE); if (pm) m.polite += pm.length;
+          const sm = msgText.match(SWEAR_RE); if (sm) m.swears += sm.length;
+          if (BLIND_Y_RE.test(msgText.trim())) m.blindY++;
+        } else if (role === 'assistant') {
+          const rm = msgText.match(RIGHT_RE); if (rm) m.absRight += rm.length;
+        }
+      }
+      if (ok && !sids.size) m.sessions++;
+    }
+
+    m.sessions = sids.size || m.sessions || files.length;
+    if (m.earliestTs < Infinity) {
+      if ((m.latestTs - m.earliestTs) / 86400000 <= 35 && (Date.now() - m.earliestTs) / 86400000 <= 40) m.purged30d = true;
+    } else {
+      m.earliestTs = Date.now() - 30 * 86400000; m.latestTs = Date.now();
+    }
+
+    const spanTag = m.purged30d ? 'LAST 30D' : '2026 LOGS';
+    if (sawClaude && sawCodex) m.source = `CLAUDE + CODEX · ${spanTag}`;
+    else if (sawClaude) m.source = `CLAUDE CODE · ${spanTag}`;
+    else if (sawCodex) m.source = `CODEX CLI · ${spanTag}`;
+    else m.source = `FLIGHT RECORDER · ${spanTag}`;
+
+    current = m;
+    mergeGit(false);
+    drawReceipt(current);
+    $('statusLine').textContent = `Parsed ${files.length} local file(s) · ${m.userTurns} turns · 0 bytes uploaded.`;
+  }
+
+  function mergeGit(announce) {
+    const raw = $('gitInput').value.trim();
+    if (!raw) return;
+    if (!current) current = makeDemo();
+    let added = 0;
+    for (const l of raw.split('\n')) {
+      const t = Date.parse(l.split('|')[0].trim());
+      if (!Number.isNaN(t)) {
+        added++;
+        if (t < current.earliestTs) current.earliestTs = t;
+        if (t > current.latestTs) current.latestTs = t;
+        const hr = new Date(t).getHours();
+        current.hours[hr]++;
+        if (hr >= 0 && hr < 5) current.lateNight++;
+      }
+    }
+    current.gitCommits += added;
+    if (added > 0 && (current.latestTs - current.earliestTs) / 86400000 > 45) {
+      current.purged30d = false;
+      current.source = current.source.replace('LAST 30D', 'FULL 2026');
+    }
+    if (announce) { drawReceipt(current); $('statusLine').textContent = `Merged ${added} git commit timestamps.`; }
+  }
+
+  function drawDottedDivider(ctx, x0, x1, y) {
+    ctx.fillStyle = '#333A48';
+    for (let x = x0; x < x1; x += 14) ctx.fillRect(x, y, 4, 2);
+  }
+
+  function drawReceipt(m) {
+    const typed = $('callsignInput').value.trim();
+    const callsign = typed || 'FLIGHT #2026';
+    const c = $('receipt');
+    const ctx = c.getContext('2d');
+    const W = 1080, H = 1350;
+    const MONO = 'ui-monospace, "SF Mono", Menlo, Monaco, monospace';
+
+    // Pure 32-bit RGBA deep matte background (zero grayscale exception, zero AI-neon)
+    ctx.fillStyle = '#090A0D';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle 1-bit CRT scanline texture
+    ctx.fillStyle = 'rgba(255, 186, 66, 0.024)';
+    for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 2);
+
+    // Outer technical border + hardware corner registration ticks
+    ctx.strokeStyle = '#FFBA42';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(40, 40, W - 80, H - 80);
+    ctx.fillStyle = '#FFBA42';
+    [[24, 24], [W - 34, 24], [24, H - 34], [W - 34, H - 34]].forEach(([rx, ry]) => {
+      ctx.fillRect(rx, ry, 10, 2); ctx.fillRect(rx, ry, 2, 10);
+    });
+
+    // Top amber bar
+    ctx.fillStyle = '#FFBA42';
+    ctx.fillRect(40, 40, W - 80, 74);
+    ctx.fillStyle = '#090A0D';
+    ctx.font = `700 28px ${MONO}`;
+    ctx.fillText('BLACK BOX WRAPPED // 2026', 74, 87);
+    ctx.textAlign = 'right';
+    ctx.fillText(callsign.toUpperCase(), W - 74, 87);
+    ctx.textAlign = 'left';
+
+    // Clean metadata row (trophy vibe — no duplicate green ad!)
+    ctx.fillStyle = '#9BA4B5';
+    ctx.font = `600 22px ${MONO}`;
+    ctx.fillText(`SESSIONS: ${m.sessions} · TURNS: ${fmtNum(m.userTurns)}`, 74, 164);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFBA42';
+    ctx.fillText(m.source, W - 74, 164);
+    ctx.textAlign = 'left';
+
+    drawDottedDivider(ctx, 74, W - 74, 194);
+
+    // GIANT HERO STAMP (centered in 224x224 CLIP zone, readable in 0.4s on phone!)
+    const cause = pickProbableCause(m);
+    ctx.fillStyle = '#9BA4B5';
+    ctx.font = `700 22px ${MONO}`;
+    ctx.fillText(`PROBABLE CAUSE // ${cause.code}`, 74, 266);
+
+    ctx.fillStyle = '#FFBA42';
+    ctx.font = `700 62px ${MONO}`;
+    const titleLines = cause.title.split('\n');
+    let ty = 352;
+    for (const tl of titleLines) {
+      ctx.fillText(tl, 74, ty);
+      ty += 74;
+    }
+
+    ctx.fillStyle = '#E8ECF2';
+    ctx.font = `500 26px ${MONO}`;
+    wrapText(ctx, cause.note, 74, ty + 16, W - 148, 36);
+
+    // 3 GIANT HIGH-CONTRAST NUMBERS
+    const rowY = 636;
+    drawDottedDivider(ctx, 74, W - 74, rowY - 40);
+
+    const heroStats = [
+      ['TOKENS BURNED', fmtNum(m.tokens), '#FFBA42'],
+      ['"PLEASE" : SWEARS', `${m.polite} : ${m.swears}`, m.swears > m.polite ? '#FF6B6B' : '#96FFB2'],
+      ['"ABSOLUTELY RIGHT"', `${m.absRight}×`, '#ECEEF2']
+    ];
+    heroStats.forEach(([lbl, val, col], idx) => {
+      const y = rowY + idx * 124;
+      ctx.fillStyle = '#9BA4B5';
+      ctx.font = `600 23px ${MONO}`;
+      ctx.fillText(lbl, 74, y + 18);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = col;
+      ctx.font = `700 62px ${MONO}`;
+      ctx.fillText(val, W - 74, y + 34);
+      ctx.textAlign = 'left';
+      if (idx < 2) drawDottedDivider(ctx, 74, W - 74, y + 68);
+    });
+
+    // Segmented LED-meter 24-hour cockpit histogram (physical hardware tape texture!)
+    const chartY = 1014, chartH = 132, chartW = W - 148;
+    ctx.fillStyle = '#9BA4B5';
+    ctx.font = `600 19px ${MONO}`;
+    ctx.fillText('24H COCKPIT ACTIVITY (RED = 00:00–05:00)', 74, chartY - 14);
+    const maxH = Math.max(1, ...m.hours);
+    const bw = chartW / 24;
+    const maxSegs = 14, segH = 5, segGap = 2;
+    for (let h = 0; h < 24; h++) {
+      const segs = Math.max(1, Math.round((m.hours[h] / maxH) * maxSegs));
+      const bx = Math.round(74 + h * bw) + 3;
+      const barW = Math.max(8, Math.floor(bw) - 9);
+      const col = (h >= 0 && h < 5) ? '#FF6B6B' : '#FFBA42';
+      for (let s = 0; s < maxSegs; s++) {
+        const sy = chartY + chartH - 30 - (s + 1) * (segH + segGap);
+        ctx.fillStyle = s < segs ? col : '#151922';
+        ctx.fillRect(bx, sy, barW, segH);
+      }
+      if (h === 0 || h === 6 || h === 12 || h === 18 || h === 23) {
+        ctx.fillStyle = '#848D9C';
+        ctx.font = `600 16px ${MONO}`;
+        ctx.fillText(String(h).padStart(2, '0'), bx, chartY + chartH - 4);
+      }
+    }
+
+    // Minimal 1-line 30-day purge note
+    if (m.purged30d) {
+      ctx.fillStyle = '#FFBA42';
+      ctx.font = `600 19px ${MONO}`;
+      ctx.fillText('! JAN–NOV WIPED BY CLAUDE cleanupPeriodDays (LAST 30D SHOWN)', 74, 1204);
+    }
+
+    // Single understated bottom diegetic stamp (zero banner-ad duplication!)
+    drawDottedDivider(ctx, 74, W - 74, 1234);
+    ctx.fillStyle = '#848D9C';
+    ctx.font = `600 20px ${MONO}`;
+    ctx.fillText('100% LOCAL · ZERO TELEMETRY', 74, 1278);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFBA42';
+    ctx.font = `700 24px ${MONO}`;
+    ctx.fillText('DKX-CVR · @dikovaxi', W - 74, 1278);
+    ctx.textAlign = 'left';
+  }
+
+  function wrapText(ctx, text, x, y, maxW, lineH) {
+    const words = text.split(' ');
+    let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && line) {
+        ctx.fillText(line, x, y); line = w; y += lineH;
+      } else line = test;
+    }
+    if (line) ctx.fillText(line, x, y);
+  }
+
+  $('dirInput').addEventListener('change', e => parseFiles(e.target.files));
+  $('fileInput').addEventListener('change', e => parseFiles(e.target.files));
+  $('demoBtn').addEventListener('click', () => { current = makeDemo(); drawReceipt(current); $('statusLine').textContent = 'Demo flight tape loaded.'; });
+  $('rerenderBtn').addEventListener('click', () => { if (!current) current = makeDemo(); drawReceipt(current); });
+  $('parseGitBtn').addEventListener('click', () => mergeGit(true));
+  $('clearBtn').addEventListener('click', () => { $('gitInput').value = ''; current = makeDemo(); drawReceipt(current); $('statusLine').textContent = 'Reset to demo tape.'; });
+
+  $('downloadBtn').addEventListener('click', () => {
+    if (!current) current = makeDemo();
+    drawReceipt(current);
+    const a = document.createElement('a');
+    a.download = 'black_box_wrapped_2026_dkx.png';
+    a.href = $('receipt').toDataURL('image/png');
+    a.click();
+  });
+
+  $('copyPngBtn').addEventListener('click', () => {
+    if (!current) current = makeDemo();
+    drawReceipt(current);
+    $('receipt').toBlob(async blob => {
+      if (!blob) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        $('statusLine').textContent = 'PNG receipt copied to clipboard — press Cmd+V directly into X or Slack.';
+      } catch {
+        $('statusLine').textContent = 'Clipboard image copy requires HTTPS/localhost — use DOWNLOAD PNG.';
+      }
+    }, 'image/png');
+  });
+
+  // Clean non-boilerplate summary (zero @handle / fixed tagline -> prevents BBQDuplicateTextProd COPYPASTA_SPAM & >=2 mention PTOS!)
+  $('copyTextBtn').addEventListener('click', async () => {
+    if (!current) current = makeDemo();
+    const cause = pickProbableCause(current);
+    const txt = `2026 Black Box: ${cause.title.replace('\n', ' ')} — ${fmtNum(current.tokens)} tokens, ${current.polite} pleases vs ${current.swears} swears, ${current.absRight}x "absolutely right".`;
+    try { await navigator.clipboard.writeText(txt); $('statusLine').textContent = 'Copied clean summary text.'; }
+    catch { $('statusLine').textContent = txt; }
+  });
+
+  const dz = $('dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', async e => {
+    e.preventDefault(); dz.classList.remove('over');
+    if (e.dataTransfer) {
+      const files = await collectDroppedFiles(e.dataTransfer);
+      parseFiles(files);
+    }
+  });
+
+  current = makeDemo();
+  drawReceipt(current);
+})();
+</script>
+</body>
+</html>
