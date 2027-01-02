@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; form-action 'none'; base-uri 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;">
 <title>DKX-CVR // 2026 Black Box Wrapped</title>
 <style>
   :root {
@@ -99,13 +99,13 @@
 <div class="wrap">
   <div class="topbar">
     <div class="brand">DKX-CVR // 2026 BLACK BOX WRAPPED</div>
-    <div class="badge">CSP: default-src 'none' · 0 NETWORK CALLS · UNPLUG WI-FI TO VERIFY</div>
+    <div class="badge">SINGLE FILE · 0 NETWORK CALLS · AUDITABLE IN VIEW SOURCE</div>
   </div>
 
   <div class="grid">
     <div>
       <h1>2026 Black Box Wrapped</h1>
-      <p>Drop your local <code>~/.claude/projects</code> or <code>~/.codex/sessions</code> folder. Runs strictly inside browser RAM under <code>Content-Security-Policy: default-src 'none'</code> — zero uploads, zero <code>umber-finch.bin</code>.</p>
+      <p>Drop your local <code>~/.claude/projects</code> or <code>~/.codex/sessions</code> folder. Everything is parsed locally in browser RAM inside one single auditable HTML file — zero servers, zero uploads.</p>
 
       <div id="dropZone" class="drop">
         <strong>DROP ~/.claude OR ~/.codex FOLDER HERE</strong>
@@ -121,7 +121,7 @@
           </label>
           <button id="demoBtn" type="button">DEMO TAPE (1/6)</button>
         </div>
-        <div class="trust-note">Chrome/Safari always say "Upload N files?" for any folder picker — nothing is sent anywhere. <code>CSP: default-src 'none'</code> hard-blocks all network traffic in the browser engine (unplug Wi-Fi to prove it).</div>
+        <div class="trust-note">Chrome/Safari always say "Upload N files?" for any local folder picker. Nothing here sends your data, and you can read all 742 lines. Want to be sure? Turn off Wi-Fi, drop the folder, save the picture, close the tab, go back online.</div>
         <div class="mac-hint">macOS picker: press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> to reveal hidden <code>~/.claude</code> · or run <code>open ~/.claude/projects</code></div>
       </div>
 

@@ -4,7 +4,7 @@ A **100% offline, single-file HTML/JS** NTSB flight-data recorder for your local
 
 **Live demo (zero server, runs locally in your browser):** https://dikovaxi.github.io/black-box-wrapped/
 
-- **Zero network calls, zero CDNs, zero telemetry, zero credentials touched** — enforced by `Content-Security-Policy: default-src 'none'`. Unplug Wi-Fi before opening `index.html` and audit the entire file in View Source (~29 KB).
+- **Zero network calls, zero CDNs, zero telemetry, zero credentials touched** — single auditable ~29 KB file (`default-src 'none'; form-action 'none'; base-uri 'none'`). Nothing here sends your data, and you can read all 742 lines: turn off Wi-Fi, drop the folder, save the picture, close the tab, go back online.
 - **Accurate local parsing** — ignores `tool_result` / `<system-reminder>` blocks, deduplicates streaming token usage, supports both Claude Code and Codex CLI JSONL schemas, and optionally merges local `git log` commit timestamps to reconstruct full-year 2026 late-night hours after Claude Code's 30-day `cleanupPeriodDays` purge.
 - **Exports a crisp `1080×1350` (`4:5`) 32-bit RGBA PNG receipt** stamped `DKX-CVR · @dikovaxi` across 6 NTSB crash archetypes.
 
