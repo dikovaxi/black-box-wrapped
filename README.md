@@ -4,12 +4,12 @@ A **100% offline, single-file HTML/JS** NTSB flight-data recorder for your local
 
 **Live demo (zero server, runs locally in your browser):** https://dikovaxi.github.io/black-box-wrapped/
 
-- **Zero network calls, zero CDNs, zero telemetry, zero credentials touched** — unplug Wi-Fi before opening `index.html` and audit the entire file in View Source (~25 KB).
-- **Defeats & roasts Claude Code's 30-day `cleanupPeriodDays` log purge** — detects 30-day amnesia automatically and optionally merges local `git log` commit timestamps to reconstruct full-year 2026 3 AM coding hours.
-- **Exports a crisp `1080×1350` (`4:5`) 32-bit RGBA PNG receipt** stamped `DKX-CVR · @dikovaxi` — zero AI-neon slop.
+- **Zero network calls, zero CDNs, zero telemetry, zero credentials touched** — enforced by `Content-Security-Policy: default-src 'none'`. Unplug Wi-Fi before opening `index.html` and audit the entire file in View Source (~29 KB).
+- **Accurate local parsing** — ignores `tool_result` / `<system-reminder>` blocks, deduplicates streaming token usage, supports both Claude Code and Codex CLI JSONL schemas, and optionally merges local `git log` commit timestamps to reconstruct full-year 2026 late-night hours after Claude Code's 30-day `cleanupPeriodDays` purge.
+- **Exports a crisp `1080×1350` (`4:5`) 32-bit RGBA PNG receipt** stamped `DKX-CVR · @dikovaxi` across 6 NTSB crash archetypes.
 
 ## Usage
 1. Open https://dikovaxi.github.io/black-box-wrapped/ (or download and open `index.html` locally).
-2. Disconnect Wi-Fi if you want 100% proof.
-3. Select your local `~/.claude/projects` or `~/.codex/sessions` folder (or click **LOAD DEMO FLIGHT TAPE**).
-4. Export your NTSB Flight Receipt PNG.
+2. Disconnect Wi-Fi if you want 100% proof. *(Note: Chrome/Safari show a generic "Upload N files?" confirmation for any local folder picker — nothing is transmitted.)*
+3. Select your local `~/.claude/projects` or `~/.codex/sessions` folder, or click **DEMO TAPE (1/6)** to cycle through all 6 crash archetypes.
+4. Export or copy your NTSB Flight Receipt PNG.

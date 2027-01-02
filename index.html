@@ -22,7 +22,7 @@
     font-family: var(--mono); font-size: 13px; line-height: 1.5;
   }
   .wrap {
-    max-width: 980px; margin: 0 auto; padding: 24px 18px 36px;
+    max-width: 980px; margin: 0 auto; padding: 24px 18px 28px;
     min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
   }
   .topbar {
@@ -37,13 +37,18 @@
   p { margin: 0 0 18px; color: var(--muted); }
   .drop {
     border: 1px dashed #6E5320; background: var(--panel);
-    padding: 26px 18px; text-align: center; cursor: pointer;
+    padding: 24px 18px 18px; text-align: center; cursor: pointer;
     transition: border-color .15s, background .15s;
   }
   .drop:hover, .drop.over { border-color: var(--amber); background: #12110C; }
   .drop strong { color: var(--amber); display: block; margin-bottom: 6px; font-size: 14px; }
   .drop span { color: var(--muted); font-size: 12px; display: block; }
-  .mac-hint { color: #707988; font-size: 11px; margin-top: 12px; }
+  .trust-note {
+    margin-top: 12px; padding: 8px 10px; border: 1px solid #1C2B22; background: #0A100D;
+    color: #9BC5A8; font-size: 11px; line-height: 1.45; text-align: left;
+  }
+  .trust-note code { color: var(--green); }
+  .mac-hint { color: #707988; font-size: 11px; margin-top: 10px; }
   .mac-hint kbd {
     border: 1px solid #2A303B; background: #13161D; color: #C7CDD7;
     padding: 1px 5px; font-family: var(--mono); font-size: 11px;
@@ -81,6 +86,13 @@
   .tiny { font-size: 11px; color: var(--muted); margin-top: 12px; }
   .preview-wrap { background: #040507; border: 1px solid var(--line); padding: 8px; }
   canvas { width: 100%; height: auto; display: block; }
+  .footer {
+    margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; font-size: 11px; color: var(--muted);
+  }
+  .footer a { color: var(--amber); text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -107,8 +119,9 @@
             SELECT .JSONL
             <input id="fileInput" type="file" accept=".jsonl,.json,.log,.txt" multiple>
           </label>
-          <button id="demoBtn" type="button">DEMO TAPE</button>
+          <button id="demoBtn" type="button">DEMO TAPE (1/6)</button>
         </div>
+        <div class="trust-note">Chrome/Safari always say "Upload N files?" for any folder picker — nothing is sent anywhere. <code>CSP: default-src 'none'</code> hard-blocks all network traffic in the browser engine (unplug Wi-Fi to prove it).</div>
         <div class="mac-hint">macOS picker: press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> to reveal hidden <code>~/.claude</code> · or run <code>open ~/.claude/projects</code></div>
       </div>
 
@@ -117,7 +130,7 @@
         <button id="rerenderBtn" type="button">UPDATE</button>
       </div>
 
-      <div id="statusLine" class="tiny">Demo flight tape loaded · View Source to audit every line.</div>
+      <div id="statusLine" class="tiny">Demo flight tape 1/6 loaded · Click DEMO TAPE to cycle all 6 crash reports, or View Source to audit every line.</div>
 
       <details>
         <summary>RECOVER JAN–NOV AFTER CLAUDE'S 30-DAY PURGE (OPTIONAL)</summary>
@@ -142,6 +155,15 @@
       </div>
     </div>
   </div>
+
+  <div class="footer">
+    <div>100% single-file local parser · zero dependencies · zero cookies</div>
+    <div>
+      <a href="https://x.com/dikovaxi" target="_blank" rel="noopener">built by @dikovaxi</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/dikovaxi/black-box-wrapped" target="_blank" rel="noopener">source on GitHub</a>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -149,11 +171,14 @@
   'use strict';
 
   const POLITE_RE = /\b(please|pls|thank you|thanks|thx|sorry|appreciate it|could you)\b/gi;
-  const SWEAR_RE = /\b(fuck|fucking|fucked|shit|shitty|wtf|bs|bullshit|damn|stupid|idiot|broken|horrible|useless|garbage|trash|stop doing that)\b/gi;
+  // Genuine profanity/exasperation only (no normal dev terms like "broken pipe" or "garbage collection")
+  const SWEAR_RE = /\b(fuck|fucking|fucked|fucker|shit|shitty|bullshit|wtf|ffs|damn|dammit|goddamn|crap|idiot|moron|stop doing that)\b/gi;
   const RIGHT_RE = /(you['’]?re absolutely right|you are absolutely right|great catch|good catch|my apologies|i apologize|sorry about that)/gi;
   const BLIND_Y_RE = /^(y|yes|ok|okay|do it|go|ship it|lgtm|sure|continue|proceed|approve|approved)[.!]?$/i;
+  const STRIP_WRAPPER_RE = /<(system-reminder|environment_context|command-message|local-command-stdout|local-command-caveat|user-memory)[^>]*>[\s\S]*?<\/\1>/gi;
 
   let current = null;
+  let demoIdx = 0;
   const $ = id => document.getElementById(id);
 
   function fmtNum(n) {
@@ -165,11 +190,22 @@
 
   function extractText(content) {
     if (!content) return '';
-    if (typeof content === 'string') return content;
-    if (Array.isArray(content)) {
-      return content.map(p => typeof p === 'string' ? p : ((p && (p.text || p.content)) || '')).join(' ');
+    let raw = '';
+    if (typeof content === 'string') {
+      raw = content;
+    } else if (Array.isArray(content)) {
+      raw = content.map(p => {
+        if (typeof p === 'string') return p;
+        if (!p || typeof p !== 'object') return '';
+        // Skip tool outputs, tool calls, and hidden thinking blocks so pasted code/logs never skew user metrics
+        if (p.type === 'tool_result' || p.type === 'tool_use' || p.type === 'thinking') return '';
+        return p.text || (typeof p.content === 'string' ? p.content : '') || '';
+      }).join(' ');
+    } else if (typeof content === 'object') {
+      if (content.type === 'tool_result' || content.type === 'tool_use' || content.type === 'thinking') return '';
+      raw = content.text || (typeof content.content === 'string' ? content.content : '') || '';
     }
-    return (typeof content === 'object' && (content.text || content.content)) || '';
+    return raw.replace(STRIP_WRAPPER_RE, ' ').trim();
   }
 
   // Normalized outlier scoring so power users scatter organically across all 6 NTSB archetypes
@@ -179,7 +215,8 @@
     const compactRate = m.compacts / sessions;
     const blindShare = m.blindY / turns;
     const swearRatio = m.swears / Math.max(1, m.polite);
-    const lateShare = m.lateNight / Math.max(1, m.userTurns + m.gitCommits);
+    const lateDenom = Math.max(1, m.userTurns + m.gitCommits);
+    const lateShare = Math.min(1, m.lateNight / lateDenom);
     const politeRate = m.polite / turns;
 
     const candidates = [
@@ -199,7 +236,7 @@
         score: m.swears >= 5 ? (swearRatio / 0.90) : 0,
         code: 'NTSB-26-HOT',
         title: 'HOSTILE COCKPIT\nENVIRONMENT',
-        note: `${m.swears} swears. Model said "great catch!" ${m.absRight}x. Reclassified as unlicensed couples therapy.`
+        note: `${m.swears} swears. Model said "absolutely right" ${m.absRight}x. Reclassified as unlicensed couples therapy.`
       },
       {
         score: lateShare >= 0.18 ? (lateShare / 0.26) : 0,
@@ -224,15 +261,67 @@
     return candidates[0];
   }
 
-  function makeDemo() {
-    const hours = [42, 38, 51, 64, 28, 12, 8, 14, 24, 48, 66, 72, 58, 61, 79, 84, 71, 62, 55, 47, 52, 68, 76, 63];
-    return {
-      callsign: $('callsignInput').value.trim() || 'FLIGHT #2026',
+  const DEMO_TAPES = [
+    {
+      label: 'HOSTILE COCKPIT',
       source: 'CLAUDE CODE · LAST 30D',
       sessions: 184, userTurns: 3420, tokens: 412800000,
       polite: 47, swears: 89, absRight: 163, compacts: 27, blindY: 618,
-      lateNight: 912, gitCommits: 0, hours,
-      earliestTs: Date.now() - 29 * 86400000, latestTs: Date.now(), purged30d: true
+      lateNight: 512, gitCommits: 0, showClaudePurge: true, purged30d: true,
+      hours: [42, 38, 51, 64, 28, 12, 0, 14, 24, 48, 66, 72, 58, 61, 79, 84, 71, 62, 55, 47, 52, 68, 76, 63]
+    },
+    {
+      label: 'CHRONIC COMPACTION',
+      source: 'CLAUDE CODE · LAST 30D',
+      sessions: 96, userTurns: 2890, tokens: 684200000,
+      polite: 61, swears: 34, absRight: 112, compacts: 74, blindY: 410,
+      lateNight: 310, gitCommits: 0, showClaudePurge: true, purged30d: true,
+      hours: [18, 14, 9, 0, 0, 0, 4, 16, 44, 78, 92, 86, 74, 81, 95, 88, 79, 64, 52, 41, 36, 48, 39, 25]
+    },
+    {
+      label: 'BLIND [Y] APPROVAL',
+      source: 'CODEX CLI · 2026 LOGS',
+      sessions: 210, userTurns: 4150, tokens: 529400000,
+      polite: 19, swears: 12, absRight: 78, compacts: 14, blindY: 2240,
+      lateNight: 420, gitCommits: 0, showClaudePurge: false, purged30d: false,
+      hours: [12, 8, 4, 0, 0, 0, 0, 11, 56, 84, 98, 91, 68, 77, 89, 94, 85, 62, 44, 31, 29, 34, 28, 19]
+    },
+    {
+      label: '03:00 AM DESCENT',
+      source: 'CLAUDE CODE · FULL 2026',
+      sessions: 142, userTurns: 2180, tokens: 318500000,
+      polite: 38, swears: 26, absRight: 94, compacts: 16, blindY: 290,
+      lateNight: 1140, gitCommits: 220, showClaudePurge: false, purged30d: false,
+      hours: [84, 96, 112, 128, 91, 34, 0, 0, 0, 8, 19, 31, 42, 38, 46, 51, 44, 39, 33, 29, 41, 58, 72, 88]
+    },
+    {
+      label: 'POLITE TO MATRIX MULTIPLY',
+      source: 'CLAUDE CODE · LAST 30D',
+      sessions: 118, userTurns: 1940, tokens: 204600000,
+      polite: 412, swears: 2, absRight: 148, compacts: 11, blindY: 185,
+      lateNight: 140, gitCommits: 0, showClaudePurge: true, purged30d: true,
+      hours: [6, 0, 0, 0, 0, 0, 8, 22, 58, 86, 94, 88, 72, 79, 84, 81, 74, 56, 38, 24, 18, 14, 9, 4]
+    },
+    {
+      label: 'UNSUPERVISED LOOPING',
+      source: 'CLAUDE + CODEX · 2026 LOGS',
+      sessions: 312, userTurns: 1860, tokens: 1240000000,
+      polite: 29, swears: 14, absRight: 67, compacts: 19, blindY: 190,
+      lateNight: 210, gitCommits: 0, showClaudePurge: false, purged30d: false,
+      hours: [14, 11, 8, 4, 0, 0, 6, 18, 42, 69, 77, 81, 74, 79, 86, 91, 84, 72, 58, 49, 44, 39, 31, 22]
+    }
+  ];
+
+  function makeDemo(idx = 0) {
+    const t = DEMO_TAPES[idx % DEMO_TAPES.length];
+    return {
+      callsign: $('callsignInput').value.trim() || 'FLIGHT #2026',
+      source: t.source,
+      sessions: t.sessions, userTurns: t.userTurns, tokens: t.tokens,
+      polite: t.polite, swears: t.swears, absRight: t.absRight, compacts: t.compacts, blindY: t.blindY,
+      lateNight: t.lateNight, gitCommits: t.gitCommits, hours: t.hours.slice(),
+      earliestTs: Date.now() - 29 * 86400000, latestTs: Date.now(),
+      purged30d: t.purged30d, showClaudePurge: t.showClaudePurge, isDemo: true
     };
   }
 
@@ -262,8 +351,15 @@
   }
 
   async function parseFiles(fileList) {
-    const files = Array.from(fileList).filter(f => /\.(jsonl|json|log|txt)$/i.test(f.name) && f.size < 45 * 1024 * 1024);
-    if (!files.length) { $('statusLine').textContent = 'No .jsonl / .json / .txt files found in selection.'; return; }
+    const allMatching = Array.from(fileList).filter(f => /\.(jsonl|json|log|txt)$/i.test(f.name));
+    const files = allMatching.filter(f => f.size < 45 * 1024 * 1024);
+    const skippedLarge = allMatching.length - files.length;
+    if (!files.length) {
+      $('statusLine').textContent = skippedLarge
+        ? `All ${skippedLarge} matching file(s) exceeded the 45 MB RAM cap.`
+        : 'No .jsonl / .json / .txt files found in selection.';
+      return;
+    }
     $('statusLine').textContent = `Parsing ${files.length} local file(s) in RAM…`;
 
     const m = {
@@ -271,9 +367,10 @@
       source: 'LOCAL AGENT LOGS',
       sessions: 0, userTurns: 0, tokens: 0, polite: 0, swears: 0, absRight: 0,
       compacts: 0, blindY: 0, lateNight: 0, gitCommits: 0, hours: new Array(24).fill(0),
-      earliestTs: Infinity, latestTs: 0, purged30d: false
+      earliestTs: Infinity, latestTs: 0, purged30d: false, showClaudePurge: false, isDemo: false
     };
     const sids = new Set();
+    const seenMsgUsage = new Map();
     let sawClaude = false, sawCodex = false;
 
     for (const file of files) {
@@ -291,38 +388,66 @@
         let obj; try { obj = JSON.parse(line); ok = true; } catch { continue; }
 
         if (obj.sessionId || obj.session_id) sids.add(obj.sessionId || obj.session_id);
+        if (obj.type === 'session_meta' || (obj.payload && obj.payload.type === 'user_message')) sawCodex = true;
+        if (obj.isCompactSummary !== undefined || obj.subtype === 'compact_boundary') sawClaude = true;
 
         const tsRaw = obj.timestamp || obj.created_at || obj.time || (obj.payload && obj.payload.timestamp);
+        let parsedTs = NaN;
         if (tsRaw) {
           const t = typeof tsRaw === 'number' ? (tsRaw > 1e12 ? tsRaw : tsRaw * 1000) : Date.parse(tsRaw);
           if (!Number.isNaN(t) && t > 1577836800000) {
+            parsedTs = t;
             if (t < m.earliestTs) m.earliestTs = t;
             if (t > m.latestTs) m.latestTs = t;
-            const hr = new Date(t).getHours();
-            m.hours[hr]++;
-            if (hr >= 0 && hr < 5) m.lateNight++;
           }
         }
 
-        // Fixed non-doubling token accounting: use component sum OR total_tokens fallback (never both!)
+        // Deduplicated non-doubling token accounting (prevents streaming chunk inflation!)
         const usage = (obj.message && obj.message.usage) || obj.usage || (obj.payload && obj.payload.info && obj.payload.info.last_token_usage);
         let countedUsage = false;
         if (usage && typeof usage === 'object') {
           const compSum = (usage.input_tokens || 0) + (usage.output_tokens || 0) +
             (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
           const u = compSum > 0 ? compSum : (usage.total_tokens || 0);
-          if (u > 0) { m.tokens += u; countedUsage = true; }
+          if (u > 0) {
+            const mid = obj.message && obj.message.id;
+            if (mid) {
+              const prev = seenMsgUsage.get(mid) || 0;
+              if (u > prev) {
+                m.tokens += (u - prev);
+                seenMsgUsage.set(mid, u);
+              }
+            } else {
+              m.tokens += u;
+            }
+            countedUsage = true;
+          }
         }
 
-        const role = (obj.type === 'user' || obj.type === 'assistant') ? obj.type : ((obj.message && obj.message.role) || obj.role || (obj.payload && obj.payload.role) || '');
-        const msgText = extractText((obj.message && obj.message.content) || obj.content || (obj.payload && obj.payload.content) || '');
+        // Detect role & message text across Claude Code AND Codex CLI JSONL schemas
+        let role = '';
+        let msgContent = null;
+        if (obj.type === 'event_msg' && obj.payload && obj.payload.type === 'user_message') {
+          role = 'user';
+          msgContent = obj.payload.message || obj.payload.text || '';
+        } else if (obj.type === 'event_msg' && obj.payload && obj.payload.type === 'agent_message') {
+          role = 'assistant';
+          msgContent = obj.payload.message || obj.payload.text || '';
+        } else {
+          role = (obj.type === 'user' || obj.type === 'assistant')
+            ? obj.type
+            : ((obj.message && obj.message.role) || obj.role || (obj.payload && obj.payload.role) || '');
+          msgContent = (obj.message && obj.message.content) || obj.content || (obj.payload && obj.payload.content) || '';
+        }
+
+        const msgText = extractText(msgContent);
 
         // Strict compaction detection (no false positives when chatting about the word "compact")
         const isCompactEvent = Boolean(
           obj.isCompactSummary ||
           obj.type === 'summary' ||
           obj.subtype === 'compact_boundary' ||
-          (msgText && (/^\/compact\b/i.test(msgText.trim()) || msgText.includes('<CONTEXT_SUMMARY>')))
+          (msgText && (/^\/compact\b/i.test(msgText) || msgText.includes('<CONTEXT_SUMMARY>')))
         );
         if (isCompactEvent) m.compacts++;
 
@@ -331,9 +456,14 @@
 
         if (role === 'user') {
           m.userTurns++;
+          if (!Number.isNaN(parsedTs)) {
+            const hr = new Date(parsedTs).getHours();
+            m.hours[hr]++;
+            if (hr >= 0 && hr < 5) m.lateNight++;
+          }
           const pm = msgText.match(POLITE_RE); if (pm) m.polite += pm.length;
           const sm = msgText.match(SWEAR_RE); if (sm) m.swears += sm.length;
-          if (BLIND_Y_RE.test(msgText.trim())) m.blindY++;
+          if (BLIND_Y_RE.test(msgText)) m.blindY++;
         } else if (role === 'assistant') {
           const rm = msgText.match(RIGHT_RE); if (rm) m.absRight += rm.length;
         }
@@ -347,6 +477,7 @@
     } else {
       m.earliestTs = Date.now() - 30 * 86400000; m.latestTs = Date.now();
     }
+    m.showClaudePurge = Boolean(m.purged30d && sawClaude);
 
     const spanTag = m.purged30d ? 'LAST 30D' : '2026 LOGS';
     if (sawClaude && sawCodex) m.source = `CLAUDE + CODEX · ${spanTag}`;
@@ -357,13 +488,14 @@
     current = m;
     mergeGit(false);
     drawReceipt(current);
-    $('statusLine').textContent = `Parsed ${files.length} local file(s) · ${m.userTurns} turns · 0 bytes uploaded.`;
+    const skipNote = skippedLarge ? ` (${skippedLarge} >45MB skipped)` : '';
+    $('statusLine').textContent = `Parsed ${files.length} local file(s)${skipNote} · ${m.userTurns} user turns · 0 bytes uploaded.`;
   }
 
   function mergeGit(announce) {
     const raw = $('gitInput').value.trim();
     if (!raw) return;
-    if (!current) current = makeDemo();
+    if (!current) current = makeDemo(demoIdx);
     let added = 0;
     for (const l of raw.split('\n')) {
       const t = Date.parse(l.split('|')[0].trim());
@@ -379,6 +511,7 @@
     current.gitCommits += added;
     if (added > 0 && (current.latestTs - current.earliestTs) / 86400000 > 45) {
       current.purged30d = false;
+      current.showClaudePurge = false;
       current.source = current.source.replace('LAST 30D', 'FULL 2026');
     }
     if (announce) { drawReceipt(current); $('statusLine').textContent = `Merged ${added} git commit timestamps.`; }
@@ -405,14 +538,19 @@
     ctx.fillStyle = 'rgba(255, 186, 66, 0.024)';
     for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 2);
 
-    // Outer technical border + hardware corner registration ticks
+    // Outer technical border + properly oriented 4-corner hardware registration brackets (┌ ┐ └ ┘)
     ctx.strokeStyle = '#FFBA42';
     ctx.lineWidth = 4;
     ctx.strokeRect(40, 40, W - 80, H - 80);
     ctx.fillStyle = '#FFBA42';
-    [[24, 24], [W - 34, 24], [24, H - 34], [W - 34, H - 34]].forEach(([rx, ry]) => {
-      ctx.fillRect(rx, ry, 10, 2); ctx.fillRect(rx, ry, 2, 10);
-    });
+    // Top-left ┌
+    ctx.fillRect(24, 24, 12, 2); ctx.fillRect(24, 24, 2, 12);
+    // Top-right ┐
+    ctx.fillRect(W - 36, 24, 12, 2); ctx.fillRect(W - 26, 24, 2, 12);
+    // Bottom-left └
+    ctx.fillRect(24, H - 26, 12, 2); ctx.fillRect(24, H - 36, 2, 12);
+    // Bottom-right ┘
+    ctx.fillRect(W - 36, H - 26, 12, 2); ctx.fillRect(W - 26, H - 36, 2, 12);
 
     // Top amber bar
     ctx.fillStyle = '#FFBA42';
@@ -424,7 +562,7 @@
     ctx.fillText(callsign.toUpperCase(), W - 74, 87);
     ctx.textAlign = 'left';
 
-    // Clean metadata row (trophy vibe — no duplicate green ad!)
+    // Clean metadata row
     ctx.fillStyle = '#9BA4B5';
     ctx.font = `600 22px ${MONO}`;
     ctx.fillText(`SESSIONS: ${m.sessions} · TURNS: ${fmtNum(m.userTurns)}`, 74, 164);
@@ -476,7 +614,7 @@
       if (idx < 2) drawDottedDivider(ctx, 74, W - 74, y + 68);
     });
 
-    // Segmented LED-meter 24-hour cockpit histogram (physical hardware tape texture!)
+    // Segmented LED-meter 24-hour cockpit histogram (zero-activity hours stay cleanly dark!)
     const chartY = 1014, chartH = 132, chartW = W - 148;
     ctx.fillStyle = '#9BA4B5';
     ctx.font = `600 19px ${MONO}`;
@@ -485,7 +623,7 @@
     const bw = chartW / 24;
     const maxSegs = 14, segH = 5, segGap = 2;
     for (let h = 0; h < 24; h++) {
-      const segs = Math.max(1, Math.round((m.hours[h] / maxH) * maxSegs));
+      const segs = m.hours[h] > 0 ? Math.max(1, Math.round((m.hours[h] / maxH) * maxSegs)) : 0;
       const bx = Math.round(74 + h * bw) + 3;
       const barW = Math.max(8, Math.floor(bw) - 9);
       const col = (h >= 0 && h < 5) ? '#FF6B6B' : '#FFBA42';
@@ -501,14 +639,14 @@
       }
     }
 
-    // Minimal 1-line 30-day purge note
-    if (m.purged30d) {
+    // Claude-only 30-day purge note (never mis-stamped onto Codex logs!)
+    if (m.showClaudePurge) {
       ctx.fillStyle = '#FFBA42';
       ctx.font = `600 19px ${MONO}`;
       ctx.fillText('! JAN–NOV WIPED BY CLAUDE cleanupPeriodDays (LAST 30D SHOWN)', 74, 1204);
     }
 
-    // Single understated bottom diegetic stamp (zero banner-ad duplication!)
+    // Single understated bottom diegetic stamp
     drawDottedDivider(ctx, 74, W - 74, 1234);
     ctx.fillStyle = '#848D9C';
     ctx.font = `600 20px ${MONO}`;
@@ -534,13 +672,27 @@
 
   $('dirInput').addEventListener('change', e => parseFiles(e.target.files));
   $('fileInput').addEventListener('change', e => parseFiles(e.target.files));
-  $('demoBtn').addEventListener('click', () => { current = makeDemo(); drawReceipt(current); $('statusLine').textContent = 'Demo flight tape loaded.'; });
-  $('rerenderBtn').addEventListener('click', () => { if (!current) current = makeDemo(); drawReceipt(current); });
+  $('demoBtn').addEventListener('click', () => {
+    demoIdx = (demoIdx + 1) % DEMO_TAPES.length;
+    current = makeDemo(demoIdx);
+    drawReceipt(current);
+    $('demoBtn').textContent = `DEMO TAPE (${demoIdx + 1}/6)`;
+    $('statusLine').textContent = `Demo flight tape ${demoIdx + 1}/6: ${DEMO_TAPES[demoIdx].label} · Click DEMO TAPE to cycle all 6.`;
+  });
+  $('callsignInput').addEventListener('input', () => { if (!current) current = makeDemo(demoIdx); drawReceipt(current); });
+  $('rerenderBtn').addEventListener('click', () => { if (!current) current = makeDemo(demoIdx); drawReceipt(current); });
   $('parseGitBtn').addEventListener('click', () => mergeGit(true));
-  $('clearBtn').addEventListener('click', () => { $('gitInput').value = ''; current = makeDemo(); drawReceipt(current); $('statusLine').textContent = 'Reset to demo tape.'; });
+  $('clearBtn').addEventListener('click', () => {
+    $('gitInput').value = '';
+    demoIdx = 0;
+    current = makeDemo(0);
+    drawReceipt(current);
+    $('demoBtn').textContent = 'DEMO TAPE (1/6)';
+    $('statusLine').textContent = 'Reset to demo tape 1/6.';
+  });
 
   $('downloadBtn').addEventListener('click', () => {
-    if (!current) current = makeDemo();
+    if (!current) current = makeDemo(demoIdx);
     drawReceipt(current);
     const a = document.createElement('a');
     a.download = 'black_box_wrapped_2026_dkx.png';
@@ -549,7 +701,7 @@
   });
 
   $('copyPngBtn').addEventListener('click', () => {
-    if (!current) current = makeDemo();
+    if (!current) current = makeDemo(demoIdx);
     drawReceipt(current);
     $('receipt').toBlob(async blob => {
       if (!blob) return;
@@ -562,9 +714,9 @@
     }, 'image/png');
   });
 
-  // Clean non-boilerplate summary (zero @handle / fixed tagline -> prevents BBQDuplicateTextProd COPYPASTA_SPAM & >=2 mention PTOS!)
+  // Clean non-boilerplate summary
   $('copyTextBtn').addEventListener('click', async () => {
-    if (!current) current = makeDemo();
+    if (!current) current = makeDemo(demoIdx);
     const cause = pickProbableCause(current);
     const txt = `2026 Black Box: ${cause.title.replace('\n', ' ')} — ${fmtNum(current.tokens)} tokens, ${current.polite} pleases vs ${current.swears} swears, ${current.absRight}x "absolutely right".`;
     try { await navigator.clipboard.writeText(txt); $('statusLine').textContent = 'Copied clean summary text.'; }
@@ -582,7 +734,7 @@
     }
   });
 
-  current = makeDemo();
+  current = makeDemo(0);
   drawReceipt(current);
 })();
 </script>
